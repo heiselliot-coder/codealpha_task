@@ -9,8 +9,12 @@ from sklearn.metrics import (
     classification_report
 )
 
-from sklearn.svm import SVC
+from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import GridSearchCV
+from sklearn.svm import SVC
+
+from sklearn.pipeline import Pipeline
 
 
 # DATASET TO BE WORKING WITH WAS RETRIEVE FROM kAGGLE. 
@@ -56,73 +60,82 @@ X = patient_infor[[
 y = patient_infor["diabetes"]
 
 
+
+
 # TRAIN TEST SPLIT
 X_train, X_test, y_train, y_test = train_test_split(
-    X, y,
+    X, 
+    y,
     test_size=0.40,
     random_state=42,
     stratify=y
 )
 
 
-# FEATURE SCALING
-scaler = StandardScaler()
+pipeline = Pipeline([
+    ("scaler",StandardScaler()),
+    ("lr", LogisticRegression())
+])
 
-X_train = scaler.fit_transform(X_train)
+parameters = {
+    "lr__solver" : ['lbfgs', 'liblinear', 'newton-cg', 'newton-cholesky', 'sag'],
+    "lr__max_iter" : [100,200,1000],
+    "lr__intercept_scaling" : [0.1,1,10,100]
+}
 
-X_test = scaler.transform(X_test)
-
-
-# CREATE AND TRAIN MODEL
-model = SVC(
-    C=1,
-    kernel="linear",
-    probability=True,
-    random_state=42
-)
-model.fit(X_train, y_train)
-
-
-# PREDICTION
-prediction_y = model.predict(X_test)
-
-
-# NEW PATIENT PREDICTION
-new_patient = pd.DataFrame(
-    [[27, 0, 0, 24.78, 6.2, 159]],
-    columns=[
-        "age",
-        "hypertension",
-        "heart_disease",
-        "bmi",
-        "HbA1c_level",
-        "blood_glucose_level"
-    ]
+grid_search = GridSearchCV(
+    estimator= pipeline,
+    param_grid = parameters,
+    cv = 5,
+    n_jobs= -1
 )
 
-new_patient_scaled = scaler.transform(new_patient)
-
-prediction = model.predict(new_patient_scaled)
-
-print("New Patient Prediction:", prediction)
+model_train = grid_search.fit(X_train,y_train)
 
 
-# MODEL EVALUATION
-model_accuracy = accuracy_score(y_test, prediction_y)
-
-model_precision = precision_score(
-    y_test, prediction_y, average="weighted"
-)
-
-model_recall = recall_score(
-    y_test, prediction_y, average="weighted"
-)
+#Provide the best hyperparameter
+algorithm_best_parameter = model_train.best_params_
 
 
-print(f"Model Accuracy: {model_accuracy}")
-print(f"Model Precision: {model_precision}")
-print(f"Model Recall: {model_recall}")
+#Provide the best hyperparameter accuracy
+algorithm_best_score = model_train.best_score_
+
+algorithm_for_unseen_data = model_train.best_estimator_
 
 
-# CLASSIFICATION REPORT
-print(classification_report(y_test, prediction_y))
+#test your unseen data
+
+unseen_data_prediction = model_train .predict(X_test)
+
+unseen_data_accuracy_score = accuracy_score(y_test,unseen_data_prediction)
+
+unseen_data_precision_score = precision_score(y_test,unseen_data_prediction,average= "weighted")
+
+
+unseen_data_recall_score = recall_score(y_test,unseen_data_prediction,average= "weighted")
+
+unseen_data_classification_report = classification_report(y_test,unseen_data_prediction)
+
+
+#Execute Program
+
+
+print(f"unseen_data_precision_score is {unseen_data_precision_score} \n ")
+
+
+
+print(f"unseen_data_recall_score is {unseen_data_recall_score} \n " )
+
+
+print(f"unseen_data_classification_report is  \n {unseen_data_classification_report}\n " )
+
+
+print(f"unseen_data_accuracy_score is  {unseen_data_accuracy_score}\n ")
+
+
+print(f"algorithm best parameter is  {algorithm_best_parameter}\n")
+
+
+print(f"algorithm_best_score is  {algorithm_best_score}\n")
+
+print(f"algorithm_for_unseen_data is  {algorithm_for_unseen_data}\n")
